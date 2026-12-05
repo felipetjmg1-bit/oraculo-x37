@@ -70,6 +70,10 @@ class OracleService:
         self, X: np.ndarray, y: np.ndarray, test_size: float = 0.2
     ) -> dict[str, float]:
         X, y = self._validate_xy(X, y)
+        if self.feature_names is None:
+            self.feature_names = [f"feature_{i}" for i in range(X.shape[1])]
+        elif len(self.feature_names) != X.shape[1]:
+            raise ValueError("feature_names deve ter a mesma quantidade de colunas de X")
         if not 0.1 <= float(test_size) <= 0.5:
             raise ValueError("test_size deve estar entre 0.1 e 0.5")
         if self.model_type == "classification" and np.unique(y).size < 2:
