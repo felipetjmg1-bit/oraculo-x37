@@ -34,11 +34,12 @@ def _hash(payload: Any) -> str:
 
 
 def _result(operation: str, data: dict[str, Any], warnings: list[str] | None = None) -> dict[str, Any]:
+    generated_at = _now()
     return {
         "system": "Oráculo X-37",
         "operation": operation,
-        "generated_at": _now(),
-        "trace_id": _hash({"operation": operation, "data": data, "time_bucket": _now()[:16]}),
+        "generated_at": generated_at,
+        "trace_id": _hash({"operation": operation, "data": data, "generated_at": generated_at}),
         "human_review_required": True,
         "warnings": warnings or [],
         "data": data,
@@ -60,18 +61,26 @@ def simulate_future(
     """
     if horizon < 1 or horizon > 240:
         raise ValueError("horizon deve estar entre 1 e 240 períodos")
-    if step < 1:
-        raise ValueError("step deve ser positivo")
+    if step < 1 or step > horizon:
+        raise ValueError("step deve estar entre 1 e horizon")
     if not baseline:
         raise ValueError("baseline não pode ser vazio")
+    if len(scenarios) > 50:
+        raise ValueError("máximo de 50 cenários por execução")
+    if any(not math.isfinite(float(v)) for v in baseline.values()):
+        raise ValueError("baseline deve conter somente valores finitos")
     outputs = []
     for idx, scenario in enumerate(scenarios or [{"name": "referência"}]):
         name = str(scenario.get("name", f"cenário-{idx + 1}"))
         rates = scenario.get("growth_rates", {})
         shocks = scenario.get("shocks", {})
         uncertainty = float(scenario.get("uncertainty", 0.0))
-        if uncertainty < 0 or uncertainty > 1:
-            raise ValueError("uncertainty deve estar entre 0 e 1")
+        if not math.isfinite(uncertainty) or uncertainty < 0 or uncertainty > 1:
+            raise ValueError("uncertainty deve ser finita e estar entre 0 e 1")
+        if not isinstance(rates, dict) or not isinstance(shocks, dict):
+            raise ValueError("growth_rates e shocks devem ser objetos")
+        if any(not math.isfinite(float(v)) for v in list(rates.values()) + list(shocks.values())):
+            raise ValueError("taxas e choques devem conter valores finitos")
         series = []
         values = {k: float(v) for k, v in baseline.items()}
         for period in range(0, horizon + 1, step):
@@ -119,6 +128,10 @@ def audit_algorithm(
     """Gera uma auditoria básica de rastreabilidade, qualidade e desempenho."""
     if len(inputs) != len(predictions):
         raise ValueError("inputs e predictions devem ter o mesmo tamanho")
+    if any(not isinstance(row, dict) for row in inputs):
+        raise ValueError("cada item de inputs deve ser um objeto")
+    if any(not math.isfinite(float(v)) for v in predictions):
+        raise ValueError("predictions deve conter somente valores finitos")
     if not inputs:
         raise ValueError("é necessário fornecer ao menos uma observação")
     if outcomes is not None and len(outcomes) != len(predictions):
@@ -134,6 +147,8 @@ def audit_algorithm(
         metrics.update({"mae": round(statistics.mean(abs(e) for e in errors), 6), "rmse": round(math.sqrt(statistics.mean(e * e for e in errors)), 6), "bias": round(statistics.mean(errors), 6)})
     fairness = {}
     for attr, groups in (protected_attributes or {}).items():
+        if len(groups) != len(predictions):
+            raise ValueError(f"protected_attributes[{attr!r}] deve ter o mesmo tamanho de predictions")
         group_stats = {}
         for group in sorted(set(groups)):
             selected = [p for p, g in zip(predictions, groups) if g == group]
@@ -150,10 +165,17 @@ def monitor_asset(
     thresholds: dict[str, dict[str, float]],
 ) -> dict[str, Any]:
     """Classifica o estado de um ativo crítico conforme limites declarados."""
+    if not asset_id or not indicators:
+        raise ValueError("asset_id e indicators são obrigatórios")
     statuses = {}
     severity_rank = {"normal": 0, "warning": 1, "critical": 2}
-    for key, value in indicators.items():
+    for key, raw_value in indicators.items():
+        value = float(raw_value)
+        if not math.isfinite(value):
+            raise ValueError(f"indicador {key!r} deve ser finito")
         rule = thresholds.get(key, {})
+        if not isinstance(rule, dict):
+            raise ValueError(f"thresholds[{key!r}] deve ser um objeto")
         status = "normal"
         reasons = []
         if "critical_high" in rule and value >= rule["critical_high"]:
@@ -178,9 +200,14 @@ def assess_decision(
     """Compara opções usando critérios ponderados e retorna uma matriz auditável."""
     if not criteria or not options:
         raise ValueError("criteria e options não podem ser vazios")
-    total_weight = sum(float(c.get("weight", 0)) for c in criteria)
+    weights = [float(c.get("weight", 0)) for c in criteria]
+    if any(not math.isfinite(w) or w < 0 for w in weights):
+        raise ValueError("pesos devem ser finitos e não negativos")
+    total_weight = sum(weights)
     if total_weight <= 0:
         raise ValueError("a soma dos pesos deve ser positiva")
+    if any(not isinstance(option.get("name"), str) or not option["name"].strip() for option in options):
+        raise ValueError("cada opção deve possuir um nome não vazio")
     matrix = []
     for option in options:
         scores = option.get("scores", {})
@@ -188,7 +215,11 @@ def assess_decision(
         total = 0.0
         for criterion in criteria:
             key = criterion["name"]
-            score = float(scores.get(key, 0.0))
+            if key not in scores:
+                raise ValueError(f"opção {option['name']!r} não informa o critério {key!r}")
+            score = float(scores[key])
+            if not math.isfinite(score):
+                raise ValueError("scores devem conter valores finitos")
             weight = float(criterion.get("weight", 0.0)) / total_weight
             contribution = score * weight
             total += contribution
