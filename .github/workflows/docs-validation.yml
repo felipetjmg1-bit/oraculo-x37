@@ -1,0 +1,36 @@
+name: Documentation validation
+
+on:
+  push:
+    paths:
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/docs-validation.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - "docs/**"
+      - ".github/workflows/docs-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Check required project documentation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Validate documentation files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s README.md
+          test -s docs/ENGINEERING_BASELINE.md
+          if grep -nE '[[:blank:]]+$' README.md docs/ENGINEERING_BASELINE.md; then
+            echo "Trailing whitespace found in required documentation."
+            exit 1
+          fi
+          echo "Required documentation is present and has no trailing whitespace."
