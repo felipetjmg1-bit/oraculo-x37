@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this software or project materials, please cite the repository."
+type: software
+title: "oraculo-x37"
+authors:
+  - family-names: Aquino
+    given-names: "Felipe Marcos de Abreu"
+repository-code: "https://github.com/felipetjmg1-bit/oraculo-x37"
