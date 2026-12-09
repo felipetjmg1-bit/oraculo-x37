@@ -1,0 +1,104 @@
+name: Project CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate project and run available tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Validate repository documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s README.md
+          test -s docs/ENGINEERING_BASELINE.md
+          python - <<'PY'
+          from pathlib import Path
+          files = [Path("README.md"), Path("docs/ENGINEERING_BASELINE.md")]
+          for path in files:
+              text = path.read_text(encoding="utf-8")
+              if not text.strip():
+                  raise SystemExit(f"{path} is empty")
+              if "TODO: fill" in text:
+                  raise SystemExit(f"Unresolved documentation placeholder in {path}")
+          print("Required documentation validated.")
+          PY
+
+      - name: Validate Python project
+        if: hashFiles('pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ] || [ -f setup.py ]; then python -m pip install -e .; fi
+          python -m compileall -q src || python -m compileall -q .
+          if [ -d tests ]; then
+            python -m pip install pytest
+            python -m pytest -q
+          else
+            echo "No tests/ directory found; Python test execution skipped."
+          fi
+
+      - name: Validate Node.js project
+        if: hashFiles('package.json') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci
+          elif [ -f pnpm-lock.yaml ]; then
+            corepack enable
+            pnpm install --frozen-lockfile
+          elif [ -f yarn.lock ]; then
+            corepack enable
+            yarn install --immutable
+          else
+            echo "No JS lockfile found; using npm install for compatibility. Add and commit a lockfile for reproducibility."
+            npm install
+          fi
+          node - <<'JS'
+          const p = require('./package.json');
+          const { spawnSync } = require('node:child_process');
+          for (const script of ['test', 'build', 'lint', 'typecheck']) {
+            if (p.scripts && p.scripts[script]) {
+              console.log('Running npm run ' + script);
+              const r = spawnSync('npm', ['run', script, '--if-present'], {stdio:'inherit'});
+              if (r.status !== 0) process.exit(r.status || 1);
+            }
+          }
+          JS
+
+      - name: Validate Rust project
+        if: hashFiles('Cargo.toml') != ''
+        run: cargo test --workspace --all-targets
+
+      - name: Validate Go project
+        if: hashFiles('go.mod') != ''
+        run: go test ./...
+
+      - name: Validate shell and repository hygiene
+        shell: bash
+        run: |
+          set -euo pipefail
+          if find . -type f \( -name '*.pyc' -o -name '*.log' \) -not -path './.git/*' | grep -q .; then
+            echo "Generated .pyc or .log files should not be committed."
+            exit 1
+          fi
+          echo "Repository hygiene check passed."
