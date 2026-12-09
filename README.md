@@ -100,3 +100,14 @@ MIT. Consulte [LICENSE](LICENSE).
 ## Engenharia e manutenção
 
 Consulte o [baseline de engenharia](docs/ENGINEERING_BASELINE.md) para maturidade observada, arquitetura verificável, plano de validação, segurança e critérios de release.
+
+## Governança e manutenção
+
+- [Baseline de engenharia](docs/ENGINEERING_BASELINE.md)
+- [Como contribuir](CONTRIBUTING.md)
+- [Política de segurança](SECURITY.md)
+- [Histórico de alterações](CHANGELOG.md)
+- [Como citar este projeto](CITATION.cff)
+- [Pipeline de CI](.github/workflows/ci.yml)
+
+A maturidade e as capacidades descritas devem corresponder ao código e às evidências disponíveis. Consulte o baseline antes de reproduzir, integrar ou divulgar resultados.
