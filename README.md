@@ -96,3 +96,7 @@ MIT. Consulte [LICENSE](LICENSE).
 ---
 
 **Responsável pelo projeto:** Impulso Digital Soluções em IA.
+
+## Engenharia e manutenção
+
+Consulte o [baseline de engenharia](docs/ENGINEERING_BASELINE.md) para maturidade observada, arquitetura verificável, plano de validação, segurança e critérios de release.
