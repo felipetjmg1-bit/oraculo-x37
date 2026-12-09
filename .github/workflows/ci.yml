@@ -103,8 +103,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if find . -type f \( -name '*.pyc' -o -name '*.log' \) -not -path './.git/*' | grep -q .; then
-            echo "Generated .pyc or .log files should not be committed."
+          if git ls-files -- '*.pyc' '*.log' | grep -q .; then
+            echo "Tracked .pyc or .log artifacts should be reviewed and removed."
             exit 1
           fi
           echo "Repository hygiene check passed."
