@@ -75,7 +75,7 @@ jobs:
           if [ -f /tmp/oraculo-api.pid ]; then kill "$(cat /tmp/oraculo-api.pid)" || true; fi
       - name: Upload runtime evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: oraculo-x37-api-runtime-evidence
           path: |
