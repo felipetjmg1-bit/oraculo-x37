@@ -12,7 +12,7 @@ license = "MIT"
 authors = [{ name = "Felipe Marcos de Abreu Aquino" }]
 dependencies = [
   "scikit-learn==1.7.2",
-  "numpy==1.24.0",
+  "numpy==2.2.6",
   "fastapi==0.109.0",
   "flask>=3.0,<4.0",
   "uvicorn==0.54.0",
